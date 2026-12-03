@@ -1,0 +1,15 @@
+export const RUN_MINUTES: number;
+export function hashPassword(password: string): string;
+export function checkPassword(password: string, stored: string | null | undefined): boolean;
+export function toForm(body: Record<string, unknown>): FormData;
+export function sniff(buf: Buffer): "jpg" | "png" | "webp" | "mp4" | null;
+export function parisDate(date: string, time: string): Date | null;
+export function parisDay(d: Date): string;
+export function holidayDays(records: { description: string; start_date: string; end_date: string; population: string }[]): Record<string, string>;
+export function publicHolidays(year: number): Record<string, string>;
+export const PACES: string[];
+export const COACHES_PER_GROUP: number;
+export function coverage<T extends { pace: string }>(coachings: T[]): { pace: string; people: T[]; missing: number }[];
+export function webLink(value: string): string | null;
+export function dayStart(now?: Date): Date;
+export function pickRuns<T extends { startsAt: Date; cancelled: boolean; alert: string }>(runs: T[], now?: Date): { upcoming: T[]; next: T | null; notices: T[] };

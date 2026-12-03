@@ -1,0 +1,56 @@
+name: insommeniaques
+
+services:
+  site:
+    build: .
+    image: insommeniaques-site:${VERSION:-local} # une image par release, gardée sur le serveur
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://insomnie:${POSTGRES_PASSWORD}@db:5432/insommeniaques
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - donnees:/app/data # photos et vidéos envoyées
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: insomnie
+      POSTGRES_DB: insommeniaques
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+    volumes:
+      - base:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "insomnie", "-d", "insommeniaques"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # copie de la base au démarrage puis chaque jour
+  # shortcut: aucune purge, les copies s'accumulent ; en ajouter une quand le volume pèsera.
+  sauvegarde:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - sauvegardes:/sauvegardes
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        while true; do
+          if pg_dump -h db -U insomnie -Fc -f "/sauvegardes/base-$$(date +%Y%m%d-%H%M%S).dump" insommeniaques; then sleep 86400; else echo "sauvegarde en échec"; sleep 300; fi
+        done
+    depends_on:
+      site:
+        condition: service_healthy
+
+volumes:
+  donnees:
+  base:
+  sauvegardes:

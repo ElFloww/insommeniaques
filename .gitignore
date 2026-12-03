@@ -1,0 +1,43 @@
+# Dépendances et construction
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*_deploy
+wg*.conf
+
+# Données du club : personnelles, jamais dans git
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.dump
+*.tgz
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Outils d'assistance
+.agents/
+.cursor/
+.devin/
+.impeccable/
+.kilo/
+.kilocode/

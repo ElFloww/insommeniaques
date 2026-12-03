@@ -1,0 +1,104 @@
+name: Déploiement
+
+# Uniquement à la publication d'une release GitHub dont le tag est sur main. Jamais sur push ni pull_request :
+# le dépôt est public et ces secrets ouvrent un accès au serveur.
+on:
+  release:
+    types: [published]
+
+env:
+  VERSION: ${{ github.event.release.tag_name }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: insommeniaques-site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Vérifier la release
+        working-directory: .
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]] || { echo "::error::Le tag doit ressembler à v1.2.3 (reçu : $VERSION)"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::Le tag $VERSION n'est pas sur la branche main"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: insommeniaques-site/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - name: Construire l'image et démarrer le conteneur
+        run: |
+          printf 'SITE_URL=http://localhost:3000\nSETUP_CODE=essai-ci\nPOSTGRES_PASSWORD=essai-ci\nVERSION=%s\n' "$VERSION" > .env
+          docker compose up -d --build --wait --wait-timeout 180 || { docker compose logs; exit 1; }
+          docker compose down -v
+
+  deployer:
+    needs: verifier
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ouvrir le tunnel WireGuard
+        env:
+          WG_CONFIG: ${{ secrets.WG_CONFIG }}
+        run: |
+          test -n "$WG_CONFIG" || { echo "::error::Secret WG_CONFIG manquant"; exit 1; }
+          sudo apt-get update -qq && sudo apt-get install -y -qq wireguard-tools >/dev/null
+          # la ligne DNS exigerait resolvconf sur le runner ; on vise le serveur par son adresse IP
+          printf '%s\n' "$WG_CONFIG" | tr -d '\r' | sed '/^[[:space:]]*DNS[[:space:]]*=/d' | sudo tee /etc/wireguard/wg0.conf >/dev/null
+          sudo chmod 600 /etc/wireguard/wg0.conf
+          sudo wg-quick up wg0 >/dev/null 2>&1 || { echo "::error::Le tunnel WireGuard ne démarre pas (vérifier WG_CONFIG)"; exit 1; }
+
+      - name: Préparer SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          for v in SSH_KEY SSH_KNOWN_HOSTS SSH_HOST SSH_USER; do test -n "${!v}" || { echo "::error::Secret $v manquant"; exit 1; }; done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy ~/.ssh/known_hosts
+          printf 'Host serveur\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  StrictHostKeyChecking yes\n  ConnectTimeout 10\n' "$SSH_HOST" "$SSH_USER" > ~/.ssh/config
+          for essai in 1 2 3 4 5 6; do ssh serveur true && exit 0; sleep 5; done
+          echo "::error::Serveur injoignable à travers le tunnel"; exit 1
+
+      - name: Envoyer le code et la configuration
+        env:
+          APP_ENV: ${{ secrets.APP_ENV }}
+        run: |
+          test -n "$APP_ENV" || { echo "::error::Secret APP_ENV manquant"; exit 1; }
+          config=$(printf '%s\n' "$APP_ENV" | tr -d '\r')
+          grep -Eq '^POSTGRES_PASSWORD=[A-Za-z0-9]{16,}$' <<<"$config" || { echo "::error::APP_ENV : POSTGRES_PASSWORD doit faire au moins 16 lettres ou chiffres"; exit 1; }
+          grep -Eq '^SITE_URL=https?://[^[:space:]]+$' <<<"$config" || { echo "::error::APP_ENV : SITE_URL manquant"; exit 1; }
+          ssh serveur 'rm -rf insommeniaques/nouveau && mkdir -p insommeniaques/nouveau'
+          git archive HEAD:insommeniaques-site | ssh serveur 'tar -x -C insommeniaques/nouveau'
+          printf '%s\nVERSION=%s\n' "$config" "$VERSION" | ssh serveur 'umask 077 && cat > insommeniaques/nouveau/.env'
+
+      - name: Construire et redémarrer
+        run: |
+          ssh serveur 'set -e; cd insommeniaques; rm -rf ancien; if [ -d app ]; then mv app ancien; fi; mv nouveau app; cd app
+            if [ -n "$(docker compose ps -q db 2>/dev/null)" ]; then mkdir -p ../sauvegardes; docker compose exec -T db pg_dump -U insomnie -Fc insommeniaques > "../sauvegardes/avant-$(date +%Y%m%d-%H%M%S).dump"; fi
+            docker compose up -d --build --wait --wait-timeout 300 || { docker compose logs --tail 80; exit 1; }
+            docker image prune -f >/dev/null'
+
+      - name: Fermer le tunnel et effacer les clés
+        if: always()
+        run: |
+          sudo wg-quick down wg0 >/dev/null 2>&1 || true
+          sudo rm -f /etc/wireguard/wg0.conf ~/.ssh/deploy

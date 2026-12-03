@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // adresse de la base : prisma.config.ts
+}
+
+model User {
+  id           String    @id @default(cuid())
+  firstName    String
+  lastName     String
+  email        String?   @unique
+  phone        String    @default("")
+  passwordHash String? // vide = membre sans accès au back-office
+  role         String    @default("MEMBRE")
+  title        String    @default("") // fonction affichée sur le site
+  photo        String?
+  showOnSite   Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+  tokens       Token[]
+  coachings    Coaching[]
+  entries      RaceEntry[]
+  messages     RaceMessage[]
+  pollAnswers  PollAnswer[]
+  votes        Vote[]
+}
+
+model Session {
+  id        String   @id // SHA-256 du jeton
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+// invitation ou nouveau mot de passe
+model Token {
+  id        String   @id // SHA-256 du jeton
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Run {
+  id        String   @id @default(cuid())
+  startsAt  DateTime @unique
+  place     String
+  cancelled Boolean  @default(false)
+  alert     String   @default("") // avertissement mis en évidence sur le site
+  note      String   @default("")
+  theme     String   @default("") // clé de THEMES (src/lib/themes.tsx)
+  eventTitle String  @default("")
+  coachings Coaching[]
+}
+
+// qui encadre quel groupe à une sortie
+model Coaching {
+  runId  String
+  userId String
+  run    Run    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pace   String
+
+  @@id([runId, userId])
+}
+
+model Race {
+  id          String        @id @default(cuid())
+  name        String
+  date        DateTime
+  place       String
+  link        String        @default("")
+  image       String?
+  description String        @default("")
+  distances   String // séparées par « ; »
+  entries     RaceEntry[]
+  messages    RaceMessage[]
+}
+
+model RaceEntry {
+  raceId   String
+  userId   String
+  race     Race   @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status   String
+  distance String @default("")
+
+  @@id([raceId, userId])
+}
+
+model RaceMessage {
+  id        String   @id @default(cuid())
+  raceId    String
+  userId    String
+  race      Race     @relation(fields: [raceId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime @default(now())
+}
+
+model Poll {
+  id        String       @id @default(cuid())
+  question  String
+  multiple  Boolean      @default(false)
+  closed    Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  options   PollOption[]
+}
+
+model PollOption {
+  id      String       @id @default(cuid())
+  pollId  String
+  poll    Poll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label   String
+  rank    Int
+  answers PollAnswer[]
+}
+
+model PollAnswer {
+  optionId String
+  userId   String
+  option   PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([optionId, userId])
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  slot      String // voir SLOTS dans src/lib/media.ts
+  url       String
+  alt       String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Application {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String
+  phone     String   @default("")
+  message   String
+  status    String   @default("EN_ATTENTE")
+  createdAt DateTime @default(now())
+  votes     Vote[]
+}
+
+model Vote {
+  applicationId String
+  userId        String
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  value         String
+  comment       String      @default("")
+  updatedAt     DateTime    @updatedAt
+
+  @@id([applicationId, userId])
+}
