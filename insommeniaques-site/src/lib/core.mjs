@@ -107,3 +107,31 @@ export function pickRuns(runs, now = new Date()) {
   const notices = upcoming.filter((r) => (r.cancelled && within(r, 31)) || (!r.cancelled && r.alert && within(r, 15)));
   return { upcoming, next, notices };
 }
+
+const icsTime = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+const icsText = (s) => s.replace(/[\\;,]/g, "\\$&").replace(/\r\n|\r|\n/g, "\\n");
+// RFC 5545 : 75 octets par ligne au plus, sans couper un caractère
+const icsFold = (line) => {
+  let out = "", size = 0;
+  for (const c of line) {
+    const n = Buffer.byteLength(c);
+    if (size + n > 75) { out += "\r\n "; size = 1; }
+    out += c;
+    size += n;
+  }
+  return out;
+};
+
+/** Fichier iCalendar des sorties. `title` : nom d'événement ou vide. */
+export function calendar(runs, now = new Date()) {
+  const events = runs.flatMap((r) => [
+    "BEGIN:VEVENT", `UID:${r.id}@insommeniaques`, `DTSTAMP:${icsTime(now)}`,
+    `DTSTART:${icsTime(r.startsAt)}`, `DTEND:${icsTime(new Date(r.startsAt.getTime() + RUN_MINUTES * 60000))}`,
+    `SUMMARY:${icsText([r.cancelled ? "ANNULÉE" : "", "Sortie Les Insommeniaques", r.title].filter(Boolean).join(" · "))}`,
+    `LOCATION:${icsText(`${r.place}, Amiens`)}`,
+    ...(r.note || r.alert ? [`DESCRIPTION:${icsText([r.alert, r.note].filter(Boolean).join("\n"))}`] : []),
+    ...(r.cancelled ? ["TRANSP:TRANSPARENT"] : []),
+    "END:VEVENT",
+  ]);
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Les Insommeniaques//Sorties//FR", "X-WR-CALNAME:Les Insommeniaques", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H", ...events, "END:VCALENDAR", ""].map(icsFold).join("\r\n");
+}

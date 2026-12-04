@@ -13,3 +13,4 @@ export function coverage<T extends { pace: string }>(coachings: T[]): { pace: st
 export function webLink(value: string): string | null;
 export function dayStart(now?: Date): Date;
 export function pickRuns<T extends { startsAt: Date; cancelled: boolean; alert: string }>(runs: T[], now?: Date): { upcoming: T[]; next: T | null; notices: T[] };
+export function calendar(runs: { id: string; startsAt: Date; place: string; cancelled: boolean; alert: string; note: string; title: string }[], now?: Date): string;

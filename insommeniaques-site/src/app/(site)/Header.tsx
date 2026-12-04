@@ -1,7 +1,7 @@
 "use client";
 import { useRef } from "react";
 
-const LINKS = [["/#sortie", "Prochaine sortie"], ["/#allures", "Allures"], ["/#agenda", "Agenda"], ["/#courses", "Courses"], ["/#equipement", "Équipement"], ["/#equipe", "L'équipe"], ["/#faq", "Questions"], ["/#merch", "Merch"]];
+const LINKS = [["/#allures", "Allures"], ["/#agenda", "Agenda"], ["/#courses", "Courses"], ["/#equipement", "Équipement"], ["/#equipe", "L'équipe"], ["/#faq", "Questions"], ["/#merch", "Merch"]];
 
 export function Header() {
   const menu = useRef<HTMLDialogElement>(null);
@@ -11,7 +11,7 @@ export function Header() {
     <>
       <header className="top">
         {logo}
-        <ul className="top__links">{[LINKS[0], LINKS[1], LINKS[2], LINKS[3], LINKS[5]].map(([h, t]) => <li key={h}><a href={h}>{t}</a></li>)}</ul>
+        <ul className="top__links">{[LINKS[0], LINKS[1], LINKS[2], LINKS[4]].map(([h, t]) => <li key={h}><a href={h}>{t}</a></li>)}</ul>
         <a className="top__cta" href="/rejoindre">Rejoindre les bénévoles <span aria-hidden="true">→</span></a>
         <button className="burger" type="button" aria-label="Ouvrir le menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><span /><span /><span /><span /></button>
       </header>
