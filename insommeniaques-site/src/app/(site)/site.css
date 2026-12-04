@@ -288,3 +288,8 @@ body:has(.menu[open], .viewer[open]) { overflow: hidden; }
 /* Abonnement au calendrier */
 .subscribe { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .subscribe p { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+/* Mentions légales et confidentialité */
+.legal h2 { margin: 36px 0 10px; font-size: 18px; }
+.legal p + p { margin-top: 10px; }
+.legal ul { padding-left: 20px; list-style: disc; }
+.legal a { overflow-wrap: anywhere; }
