@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, checkPassword, sniff, parisDate, holidayDays, publicHolidays, coverage, webLink, pickRuns, toForm } from "../src/lib/core.mjs";
+import { hashPassword, checkPassword, sniff, parisDate, holidayDays, publicHolidays, coverage, webLink, pickRuns, toForm, calendar } from "../src/lib/core.mjs";
 
 test("mot de passe", () => {
   const h = hashPassword("essai-de-test");
@@ -51,4 +51,14 @@ test("corps de l'API vers champs de formulaire", () => {
   assert.ok(!f.has("showOnSite") && !f.has("photo"));
   assert.equal(f.get("options"), "Oui\nNon");
   assert.equal(f.get("n"), "3");
+});
+test("calendrier iCalendar : échappement, annulation, lignes pliées", () => {
+  const run = { id: "a", startsAt: new Date("2026-12-09T18:00:00Z"), place: "Parvis; A\\B", cancelled: true, alert: "", note: "é".repeat(100) + "\nfin", title: "" };
+  const ics = calendar([run]);
+  assert.ok(ics.split("\r\n").every((l) => Buffer.byteLength(l) <= 75));
+  const flat = ics.replaceAll("\r\n ", "");
+  assert.ok(flat.includes("DTEND:20261209T184500Z"));
+  assert.ok(flat.includes("SUMMARY:ANNULÉE · Sortie Les Insommeniaques"));
+  assert.ok(flat.includes("LOCATION:Parvis\\; A\\\\B\\, Amiens"));
+  assert.ok(flat.includes(`DESCRIPTION:${"é".repeat(100)}\\nfin`));
 });

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { distances } from "@/lib/activity";
 import { dayStart, parisDay, pickRuns } from "@/lib/core.mjs";
@@ -43,6 +44,8 @@ export default async function Home() {
     banners.set(key, banner);
   }
   const dates = new Intl.ListFormat("fr-FR");
+  const site = process.env.SITE_URL?.replace(/\/$/, "") || `http://${(await headers()).get("host")}`;
+  const feed = `${site}/calendrier.ics`, webcal = feed.replace(/^https?:/, "webcal:");
   const month = Number(new Intl.DateTimeFormat("en", { month: "numeric", timeZone: "Europe/Paris" }).format(next?.startsAt ?? now));
   const dark = month >= 10 || month <= 3, hot = month >= 6 && month <= 9;
 
@@ -112,7 +115,6 @@ export default async function Home() {
   <section className="split wrap" id="equipement" aria-labelledby="h-kit">
     <div className="split__txt">
       <h2 className="h big" id="h-kit">Équipement</h2>
-      <p className="muted">Le strict minimum.</p>
       <ul className="kit">
         <li><b>Chaussures de running</b><span>Recommandées pour courir dans de bonnes conditions.</span></li>
         <li className={dark ? "is-key" : ""}><b>Frontale ou ventrale</b><span>Pour voir et être vu.</span><mark>Très recommandée d'octobre à mars</mark></li>
@@ -131,6 +133,12 @@ export default async function Home() {
         <p className="kicker">Les prochaines dates</p>
         <h2 className="h big" id="h-agenda">Agenda</h2>
         <p className="muted">Les annulations sont annoncées ici et sur Instagram.</p>
+        <div className="subscribe">
+          <p className="muted">Abonne-toi : les sorties arrivent dans ton calendrier et se mettent à jour toutes seules.</p>
+          <a className="btn btn--line" href={webcal}>S'abonner au calendrier</a>
+          <a className="btn btn--line" href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`} target="_blank" rel="noopener noreferrer">Google Agenda <span aria-hidden="true">↗</span></a>
+          <p className="muted">Ou ajoute cette adresse dans ton agenda : <a href={feed}>{feed}</a></p>
+        </div>
       </div>
       <ol className="runs">
         {upcoming.length === 0 && <li className="run"><span className="run__meta">Aucune sortie annoncée pour le moment.</span></li>}
