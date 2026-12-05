@@ -5,6 +5,8 @@ import { eventName, ThemeIcon } from "@/lib/themes";
 import { db } from "@/lib/db";
 import { day, hour } from "@/lib/format";
 import { can } from "@/lib/roles";
+import { publicKey } from "@/lib/push";
+import { Phone } from "../Phone";
 import { PageHead } from "../ui";
 
 export default async function Dashboard() {
@@ -31,6 +33,7 @@ export default async function Dashboard() {
       <PageHead title={`Bonjour ${me.firstName}`} sub="Ce qui se passe au club en ce moment.">
         {see.runs && <Link className="btn" href="/admin/sorties">Déclarer une sortie</Link>}
       </PageHead>
+      <Phone publicKey={await publicKey()} />
       {polls > 0 && <Link className="notice" href="/admin/sondages">{polls} sondage(s) attend(ent) ta réponse. Voir →</Link>}
       <div className="stats">
         {coaching && stat(true, "/admin/encadrement", "Mon groupe", myPace ?? "—", gaps ? `${gaps} groupe(s) à compléter` : "Tous les groupes sont complets")}

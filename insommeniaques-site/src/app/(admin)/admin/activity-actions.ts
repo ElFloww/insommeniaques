@@ -1,10 +1,13 @@
 "use server";
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { distances, ENTRY } from "@/lib/activity";
 import { dayStart, PACES, parisDate, webLink } from "@/lib/core.mjs";
 import { db } from "@/lib/db";
+import { day as dayName } from "@/lib/format";
+import { notify } from "@/lib/push";
 import { done, files, isDay, text } from "@/lib/form";
 import { removeFile, saveFile } from "@/lib/media";
 import { can } from "@/lib/roles";
@@ -18,9 +21,14 @@ export async function saveCoaching(_: Result, f: FormData): Promise<Result> {
   const runId = text(f, "runId", 40), pace = text(f, "pace", 5);
   const run = await db.run.findUnique({ where: { id: runId } });
   if (!run || run.cancelled || run.startsAt < dayStart()) return { error: "Cette sortie n'est plus ouverte." };
-  if (!pace) { await db.coaching.deleteMany({ where: { runId, userId: me.id } }); return done("Tu n'es plus inscrit."); }
+  const tell = (body: string) => notify("encadrement", { title: `Encadrement · ${dayName(run.startsAt)}`, body, url: `/admin/encadrement?sortie=${runId}` }, me.id);
+  if (!pace) {
+    if ((await db.coaching.deleteMany({ where: { runId, userId: me.id } })).count) tell(`${me.firstName} se retire.`);
+    return done("Tu n'es plus inscrit.");
+  }
   if (!PACES.includes(pace)) return { error: "Groupe inconnu." };
   await db.coaching.upsert({ where: { runId_userId: { runId, userId: me.id } }, create: { runId, userId: me.id, pace }, update: { pace } });
+  tell(`${me.firstName} s'inscrit dans le groupe ${pace}.`);
   return done(`Tu es inscrit dans le groupe ${pace}.`);
 }
 
@@ -30,10 +38,17 @@ function target(f: FormData, me: { id: string }, allowed: boolean) {
   return other && allowed ? other : me.id;
 }
 
+/** Nouvelle clé d'agenda : l'ancien lien cesse de fonctionner. */
+export async function renewCalendar(): Promise<Result> {
+  const me = await requireUser("encadrement");
+  await db.user.update({ where: { id: me.id }, data: { calendarKey: randomBytes(24).toString("base64url") } });
+  return done("Nouveau lien créé : ajoute-le à nouveau à ton agenda.");
+}
+
 /* ── Courses ── */
 
 export async function saveRace(_: Result, f: FormData): Promise<Result> {
-  await requireUser("courses");
+  const me = await requireUser("courses");
   const id = text(f, "id", 40);
   const current = id ? await db.race.findUnique({ where: { id } }) : null;
   if (id && !current) return { error: "Course introuvable." };
@@ -55,6 +70,7 @@ export async function saveRace(_: Result, f: FormData): Promise<Result> {
   if (file || f.get("removePhoto")) { await removeFile(current?.image ?? null); image ??= null; }
   const data = { name, place, date, link, image, description: text(f, "description", 1000), distances: list.join(";") };
   const saved = current ? await db.race.update({ where: { id }, data }) : await db.race.create({ data });
+  if (!current) notify("courses", { title: "Nouvelle course", body: `${name}, ${dayName(date)}`, url: `/admin/courses/${saved.id}` }, me.id);
   const result = done(current ? "Course enregistrée." : "Course ajoutée : elle est visible sur le site.");
   if (f.get("then") === "voir") redirect(`/admin/courses/${saved.id}`);
   return { ...result, id: saved.id };
@@ -80,6 +96,7 @@ export async function saveEntry(_: Result, f: FormData): Promise<Result> {
   if (!Object.hasOwn(ENTRY, status)) return { error: "Choisis « Participe » ou « Intéressé »." };
   if (distance && !distances(race.distances).includes(distance)) return { error: "Distance inconnue." };
   await db.raceEntry.upsert({ where: { raceId_userId: { raceId, userId } }, create: { raceId, userId, status, distance }, update: { status, distance } });
+  if (userId === me.id) notify("courses", { title: race.name, body: `${me.firstName} ${status === "PARTICIPE" ? "participe" : "est intéressé"}${distance && ` (${distance})`}.`, url: `/admin/courses/${raceId}` }, me.id);
   return done("Enregistré.");
 }
 
@@ -87,8 +104,10 @@ export async function postMessage(_: Result, f: FormData): Promise<Result> {
   const me = await requireUser();
   const raceId = text(f, "raceId", 40), message = text(f, "text", 800);
   if (!message) return { error: "Écris un message." };
-  if (!(await db.race.findUnique({ where: { id: raceId } }))) return { error: "Course introuvable." };
+  const race = await db.race.findUnique({ where: { id: raceId } });
+  if (!race) return { error: "Course introuvable." };
   await db.raceMessage.create({ data: { raceId, userId: me.id, text: message } });
+  notify("courses", { title: race.name, body: `${me.firstName} : ${message.slice(0, 120)}`, url: `/admin/courses/${raceId}` }, me.id);
   return done("Message envoyé.");
 }
 
@@ -101,11 +120,12 @@ export async function deleteMessage(_: Result, f: FormData): Promise<Result> {
 /* ── Sondages ── */
 
 export async function createPoll(_: Result, f: FormData): Promise<Result> {
-  await requireUser("sonder");
+  const me = await requireUser("sonder");
   const question = text(f, "question", 200);
   const labels = [...new Set(text(f, "options", 1500).split("\n").map((l) => l.trim().slice(0, 100)).filter(Boolean))];
   if (!question || labels.length < 2 || labels.length > 12) return { error: "Une question et entre 2 et 12 réponses (une par ligne)." };
   const poll = await db.poll.create({ data: { question, multiple: !!f.get("multiple"), options: { create: labels.map((label, rank) => ({ label, rank })) } } });
+  notify("sondages", { title: "Nouveau sondage", body: question, url: "/admin/sondages" }, me.id);
   return { ...done("Sondage ouvert."), id: poll.id };
 }
 

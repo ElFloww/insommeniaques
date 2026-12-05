@@ -1,7 +1,8 @@
 import { requireUser } from "@/lib/auth";
 import { ROLES } from "@/lib/roles";
+import { TOPICS, topicsFor } from "@/lib/topics";
 import { ActionForm } from "../../ActionForm";
-import { saveAccount } from "../../actions";
+import { saveAccount, saveNotifications } from "../../actions";
 import { Avatar, PageHead } from "../../ui";
 
 export default async function Profile() {
@@ -26,6 +27,14 @@ export default async function Profile() {
         </section>
         <div><button className="btn">Enregistrer</button></div>
       </ActionForm>
+      <section className="card" id="notifications" style={{ marginTop: 18 }}>
+        <h2>Les notifications que je reçois</h2>
+        <ActionForm action={saveNotifications} className="stack">
+          {topicsFor(me.role).map((t) => <label className="check" key={t}><input type="checkbox" name="topic" value={t} defaultChecked={!me.muted.includes(t)} />{TOPICS[t].label}</label>)}
+          <div><button className="btn">Enregistrer mes choix</button></div>
+        </ActionForm>
+        <p className="muted" style={{ margin: "12px 0 0" }}>Pour les activer sur un téléphone, passe par le <a href="/admin">tableau de bord</a>.</p>
+      </section>
     </>
   );
 }

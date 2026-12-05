@@ -11,7 +11,7 @@ export function Header() {
     <>
       <header className="top">
         {logo}
-        <ul className="top__links">{[LINKS[0], LINKS[1], LINKS[2], LINKS[4]].map(([h, t]) => <li key={h}><a href={h}>{t}</a></li>)}</ul>
+        <ul className="top__links">{[LINKS[0], LINKS[1], LINKS[2], LINKS[4]].map(([h, t]) => <li key={h}><a href={h}>{t}</a></li>)}<li className="top__vol"><a href="/admin">Espace bénévole</a></li></ul>
         <a className="top__cta" href="/rejoindre">Rejoindre les bénévoles <span aria-hidden="true">→</span></a>
         <button className="burger" type="button" aria-label="Ouvrir le menu" aria-haspopup="dialog" onClick={() => menu.current?.showModal()}><span /><span /><span /><span /></button>
       </header>
@@ -20,6 +20,7 @@ export function Header() {
         <nav aria-label="Navigation principale">{LINKS.map(([h, t]) => <a key={h} href={h} onClick={close}>{t}</a>)}</nav>
         <div className="menu__foot">
           <a className="btn" href="/rejoindre" onClick={close}>Rejoindre les bénévoles</a>
+          <a href="/admin">Espace bénévole</a>
           <a href="https://www.instagram.com/les.insommeniaques/" rel="noopener">Instagram</a>
           <a href="https://www.strava.com/clubs/1923732" rel="noopener">Strava</a>
         </div>

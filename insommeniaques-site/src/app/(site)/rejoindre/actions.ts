@@ -1,5 +1,6 @@
 "use server";
 import { db } from "@/lib/db";
+import { notify } from "@/lib/push";
 
 export type State = { ok?: boolean; error?: string };
 
@@ -11,6 +12,7 @@ export async function apply(_: State, form: FormData): Promise<State> {
   if (!form.get("consent")) return { error: "Coche la case pour que le club puisse étudier ta candidature." };
   // shortcut: plafond global anti-inondation ; passer à une limite par adresse IP derrière un proxy en production.
   if ((await db.application.count({ where: { createdAt: { gt: new Date(Date.now() - 3600000) } } })) >= 30) return { error: "Beaucoup de demandes en ce moment. Réessaie dans une heure." };
-  await db.application.create({ data });
+  const { id } = await db.application.create({ data });
+  notify("candidatures", { title: "Nouvelle candidature", body: `${data.firstName} ${data.lastName}`, url: `/admin/candidatures/${id}` });
   return { ok: true };
 }

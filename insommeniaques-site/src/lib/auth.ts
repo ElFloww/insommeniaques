@@ -6,7 +6,7 @@ import { db } from "./db";
 import { can, type Right } from "./roles";
 
 const COOKIE = "ins_session";
-const DAYS = 14;
+const DAYS = 90; // les bénévoles restent connectés sur leur téléphone
 export const digest = (t: string) => createHash("sha256").update(t).digest("hex");
 
 export async function createSession(userId: string) {
@@ -30,10 +30,16 @@ export async function closeSession() {
   jar.delete(COOKIE);
 }
 
-export async function currentUser() {
+/** Identifiant en base de la connexion en cours. */
+export async function sessionId() {
   const token = (await bearer()) ?? (await cookies()).get(COOKIE)?.value;
-  if (!token) return null;
-  const s = await db.session.findUnique({ where: { id: digest(token) }, include: { user: true } });
+  return token ? digest(token) : null;
+}
+
+export async function currentUser() {
+  const id = await sessionId();
+  if (!id) return null;
+  const s = await db.session.findUnique({ where: { id }, include: { user: true } });
   return s && s.expiresAt > new Date() ? s.user : null;
 }
 

@@ -1,16 +1,20 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { done, files, isDay, text } from "@/lib/form";
 import { THEMES } from "@/lib/themes";
 import { redirect } from "next/navigation";
 import { closeSession, digest, openSession, requireUser } from "@/lib/auth";
 import { checkPassword, hashPassword, parisDate } from "@/lib/core.mjs";
 import { db } from "@/lib/db";
-import { DEFAULT_PLACE } from "@/lib/format";
-import { invite } from "@/lib/invite";
+import { day, DEFAULT_PLACE } from "@/lib/format";
+import { invite, INVITE_DAYS } from "@/lib/invite";
 import { authenticate } from "@/lib/login";
+import { mailReady } from "@/lib/mail";
 import { removeFile, saveFile, SLOTS, type Slot } from "@/lib/media";
+import { notify } from "@/lib/push";
 import { can, ROLES } from "@/lib/roles";
+import { topicsFor } from "@/lib/topics";
 import type { Result } from "./ActionForm";
 
 const MIN_PASSWORD = 10;
@@ -23,6 +27,22 @@ export async function login(_: Result, f: FormData): Promise<Result> {
   if ("error" in found) return { error: found.error };
   await openSession(found.user.id);
   redirect("/admin");
+}
+
+/** Envoie un lien de nouveau mot de passe. La réponse est la même que le compte existe ou non. */
+export async function forgotPassword(_: Result, f: FormData): Promise<Result> {
+  if (!mailReady()) return { error: "L'envoi d'e-mails n'est pas configuré : demande un nouveau lien à un administrateur." };
+  const email = text(f, "email").toLowerCase();
+  if (!emailOk(email)) return { error: "E-mail invalide." };
+  after(async () => {
+    const user = await db.user.findUnique({ where: { email }, include: { tokens: true } });
+    // seulement les personnes déjà invitées, et pas plus d'un e-mail par quart d'heure
+    if (!user || (!user.passwordHash && !user.tokens.length)) return;
+    if (user.tokens.some((t) => t.expiresAt.getTime() > Date.now() + INVITE_DAYS * 86400000 - 15 * 60000)) return;
+    const sent = await invite(user);
+    if (sent.error) console.error("mot de passe oublié:", sent.error);
+  });
+  return { ok: "Si un compte existe avec cet e-mail, un lien vient de partir. Pense à regarder dans les indésirables. Rien reçu ? Réessaie dans 15 minutes." };
 }
 
 /** Premier lancement : crée l'administrateur. En production, exige la variable SETUP_CODE. */
@@ -49,8 +69,10 @@ const eventData = (f: FormData) => {
   return { theme: Object.hasOwn(THEMES, theme) ? theme : "", eventTitle: text(f, "eventTitle", 60) };
 };
 
+const tellRuns = (title: string, body: string, except: string) => notify("sorties", { title, body, url: "/admin/encadrement" }, except);
+
 export async function addRuns(_: Result, f: FormData): Promise<Result> {
-  await requireUser("sorties");
+  const me = await requireUser("sorties");
   const days = f.getAll("dates").map(String);
   if (!days.length) return { error: "Choisis au moins un jour dans le calendrier." };
   if (days.length > 60) return { error: "60 jours au maximum à la fois." };
@@ -64,6 +86,7 @@ export async function addRuns(_: Result, f: FormData): Promise<Result> {
       const { count } = await db.run.updateMany({ where: { startsAt: { gte: from, lte: to } }, data: { cancelled: true, note: data.note, alert: "" } });
       if (!count) await db.run.create({ data: { startsAt, place: data.place, note: data.note, cancelled: true } });
     }
+    tellRuns("Pas de run", (dates as Date[]).map(day).join(", "), me.id);
     return done(`« Pas de run » annoncé pour ${days.length} jour(s).`);
   }
   let added = 0;
@@ -72,28 +95,34 @@ export async function addRuns(_: Result, f: FormData): Promise<Result> {
     await db.run.create({ data: { startsAt, ...data } });
     added++;
   }
+  if (added) tellRuns("Nouvelles sorties", (dates as Date[]).map(day).join(", "), me.id);
   return added ? done(`${added} sortie(s) ajoutée(s).${added < days.length ? " Les dates déjà prises ont été ignorées." : ""}`) : { error: "Une sortie existe déjà à ces dates." };
 }
 
 export async function updateRun(_: Result, f: FormData): Promise<Result> {
-  await requireUser("sorties");
+  const me = await requireUser("sorties");
   const id = text(f, "id"), intent = f.get("intent");
-  if (intent === "delete") { await db.run.deleteMany({ where: { id } }); return done("Sortie supprimée."); }
+  const before = await db.run.findUnique({ where: { id } });
+  const tell = (title: string, extra = "") => before && tellRuns(title, [day(before.startsAt), extra].filter(Boolean).join(" · "), me.id);
+  if (intent === "delete") { await db.run.deleteMany({ where: { id } }); tell("Sortie supprimée"); return done("Sortie supprimée."); }
   if (intent === "alert") {
     const alert = text(f, "alert");
     await db.run.updateMany({ where: { id }, data: { alert } });
+    if (alert) tell("Alerte sur une sortie", alert);
     return done(alert ? "Alerte publiée sur le site." : "Alerte retirée.");
   }
   if (intent === "toggle") {
-    const run = await db.run.findUnique({ where: { id } });
+    const run = before;
     if (!run) return { error: "Sortie introuvable." };
     await db.run.update({ where: { id }, data: { cancelled: !run.cancelled, note: text(f, "note"), alert: "" } });
+    tell(run.cancelled ? "Sortie rétablie" : "Sortie annulée", text(f, "note"));
     return done(run.cancelled ? "Sortie rétablie." : "Sortie annulée.");
   }
   const startsAt = parisDate(text(f, "date", 10), text(f, "time", 5));
   if (!startsAt) return { error: "Date ou heure invalide." };
   if (await db.run.findFirst({ where: { startsAt, NOT: { id } } })) return { error: "Une autre sortie existe déjà à cette date." };
   await db.run.update({ where: { id }, data: { startsAt, place: text(f, "place") || DEFAULT_PLACE, note: text(f, "note"), ...eventData(f) } });
+  tellRuns("Sortie modifiée", day(startsAt), me.id);
   return done("Sortie modifiée.");
 }
 
@@ -245,6 +274,13 @@ export async function saveAccount(_: Result, f: FormData): Promise<Result> {
   return done("Profil enregistré.");
 }
 
+export async function saveNotifications(_: Result, f: FormData): Promise<Result> {
+  const me = await requireUser();
+  const wanted = f.getAll("topic").map(String);
+  await db.user.update({ where: { id: me.id }, data: { muted: topicsFor(me.role).filter((t) => !wanted.includes(t)) } });
+  return done("Choix enregistrés.");
+}
+
 /* ── Candidatures ── */
 
 export async function vote(_: Result, f: FormData): Promise<Result> {
@@ -267,6 +303,7 @@ export async function decide(_: Result, f: FormData): Promise<Result> {
     redirect("/admin/candidatures");
   }
   if (!["EN_ATTENTE", "ACCEPTEE", "REFUSEE"].includes(status)) return { error: "Décision inconnue." };
-  await db.application.update({ where: { id }, data: { status } });
+  const a = await db.application.update({ where: { id }, data: { status } });
+  if (status !== "EN_ATTENTE") notify("candidatures", { title: status === "ACCEPTEE" ? "Candidature acceptée" : "Candidature refusée", body: `${a.firstName} ${a.lastName}`, url: `/admin/candidatures/${id}` }, me.id);
   return done("Décision enregistrée.");
 }
