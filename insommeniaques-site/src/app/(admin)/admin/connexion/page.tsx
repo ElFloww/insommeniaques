@@ -13,7 +13,7 @@ export default async function Page() {
     <div className="auth">
     <main className="narrow">
       <img className="auth__logo" src="/img/logo.png" alt="Les Insommeniaques" />
-      <h1>{first ? "Créer le compte administrateur" : "Connexion"}</h1>
+      <h1>{first ? "Créer le compte administrateur" : "Espace bénévole"}</h1>
       <div className="card">
         <ActionForm action={first ? setup : login} className="stack">
           {first && <label>Prénom<input name="firstName" required autoComplete="given-name" /></label>}
@@ -24,7 +24,8 @@ export default async function Page() {
           <button className="btn">{first ? "Créer le compte" : "Se connecter"}</button>
         </ActionForm>
       </div>
-      {!first && <p className="muted">Mot de passe oublié ? Demande à un administrateur de t'envoyer un nouveau lien.</p>}
+      {!first && <p className="muted">Première fois ? Ouvre le lien reçu dans ton e-mail d'invitation pour choisir ton mot de passe. Ensuite, tu restes connecté 3 mois sur cet appareil.</p>}
+      {!first && <p><a href="/admin/oubli">Mot de passe oublié ?</a></p>}
       <p><a href="/">← Retour au site</a></p>
     </main>
     </div>

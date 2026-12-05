@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, checkPassword, sniff, parisDate, holidayDays, publicHolidays, coverage, webLink, pickRuns, toForm, calendar } from "../src/lib/core.mjs";
+import { hashPassword, checkPassword, sniff, parisDate, holidayDays, publicHolidays, coverage, webLink, pickRuns, toForm, calendar, pushEndpoint } from "../src/lib/core.mjs";
 
 test("mot de passe", () => {
   const h = hashPassword("essai-de-test");
@@ -61,4 +61,11 @@ test("calendrier iCalendar : échappement, annulation, lignes pliées", () => {
   assert.ok(flat.includes("SUMMARY:ANNULÉE · Sortie Les Insommeniaques"));
   assert.ok(flat.includes("LOCATION:Parvis\\; A\\\\B\\, Amiens"));
   assert.ok(flat.includes(`DESCRIPTION:${"é".repeat(100)}\\nfin`));
+  assert.ok(calendar([], new Date(), "Mon, agenda").includes("X-WR-CALNAME:Mon\\, agenda"));
+});
+test("adresse de notification", () => {
+  assert.ok(pushEndpoint("https://fcm.googleapis.com/fcm/send/abc"));
+  assert.ok(pushEndpoint("https://web.push.apple.com/abc"));
+  for (const bad of ["http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://db:5432/x", "https://fcm.googleapis.com.exemple.fr/x", "https://fcm.googleapis.com:8443/x", "https://a@fcm.googleapis.com/x", "n'importe quoi"])
+    assert.equal(pushEndpoint(bad), null, bad);
 });

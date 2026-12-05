@@ -16,7 +16,7 @@ export default async function Invitation({ params }: { params: Promise<{ token: 
         {!u ? (
           <>
             <h1>Lien expiré</h1>
-            <div className="card"><p>Ce lien n'est plus valable : il a déjà servi ou a dépassé sa durée. Demande une nouvelle invitation à un administrateur du club.</p><a href="/">Retour au site</a></div>
+            <div className="card"><p>Ce lien n'est plus valable : il a déjà servi ou a dépassé sa durée. <a href="/admin/oubli">Demande un nouveau lien</a>.</p><a href="/">Retour au site</a></div>
           </>
         ) : (
           <>

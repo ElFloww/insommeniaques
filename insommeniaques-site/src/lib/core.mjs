@@ -123,7 +123,7 @@ const icsFold = (line) => {
 };
 
 /** Fichier iCalendar des sorties. `title` : nom d'événement ou vide. */
-export function calendar(runs, now = new Date()) {
+export function calendar(runs, now = new Date(), name = "Les Insommeniaques") {
   const events = runs.flatMap((r) => [
     "BEGIN:VEVENT", `UID:${r.id}@insommeniaques`, `DTSTAMP:${icsTime(now)}`,
     `DTSTART:${icsTime(r.startsAt)}`, `DTEND:${icsTime(new Date(r.startsAt.getTime() + RUN_MINUTES * 60000))}`,
@@ -133,5 +133,14 @@ export function calendar(runs, now = new Date()) {
     ...(r.cancelled ? ["TRANSP:TRANSPARENT"] : []),
     "END:VEVENT",
   ]);
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Les Insommeniaques//Sorties//FR", "X-WR-CALNAME:Les Insommeniaques", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H", ...events, "END:VCALENDAR", ""].map(icsFold).join("\r\n");
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Les Insommeniaques//Sorties//FR", `X-WR-CALNAME:${icsText(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H", ...events, "END:VCALENDAR", ""].map(icsFold).join("\r\n");
+}
+
+/** Le serveur écrit à cette adresse : seuls les services de notification des navigateurs sont acceptés. */
+export function pushEndpoint(value) {
+  try {
+    const u = new URL(value);
+    const known = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+    return u.protocol === "https:" && !u.port && !u.username && known.test(u.hostname) && value.length <= 1000 ? u.href : null;
+  } catch { return null; }
 }

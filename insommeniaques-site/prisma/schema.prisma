@@ -17,6 +17,8 @@ model User {
   title        String    @default("") // fonction affichée sur le site
   photo        String?
   showOnSite   Boolean   @default(false)
+  muted        String[]  @default([]) // sujets de notification coupés, voir src/lib/topics.ts
+  calendarKey  String?   @unique // clé secrète de l'agenda personnel d'encadrement
   createdAt    DateTime  @default(now())
   sessions     Session[]
   tokens       Token[]
@@ -32,6 +34,16 @@ model Session {
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
+  pushes    PushSubscription[]
+}
+
+// appareil qui reçoit les notifications ; disparaît avec la connexion (déconnexion, nouveau mot de passe)
+model PushSubscription {
+  endpoint  String  @id
+  sessionId String
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  p256dh    String
+  auth      String
 }
 
 // invitation ou nouveau mot de passe

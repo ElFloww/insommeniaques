@@ -225,6 +225,7 @@ export default async function Home() {
     <p className="muted">Envie d'encadrer ou d'aider le club ? Remplis le formulaire.</p>
     <ul className="foot__links">
       <li><a className="btn" href="/rejoindre">Proposer ma candidature <span aria-hidden="true">→</span></a></li>
+      <li><a href="/admin">Espace bénévole</a></li>
       <li><a href="mailto:lesinsommeniaques.asso@gmail.com">Nous écrire</a></li>
       <li><a href="https://www.instagram.com/les.insommeniaques/" rel="noopener">Instagram</a></li>
       <li><a href="https://www.strava.com/clubs/1923732" rel="noopener">Club Strava</a></li>

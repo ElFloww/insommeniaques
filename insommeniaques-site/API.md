@@ -9,7 +9,7 @@ POST /api/v1/auth/login   {"email": "…", "password": "…"}   → {"token", "e
 POST /api/v1/auth/logout
 ```
 
-Envoyer ensuite `Authorization: Bearer <token>` (valable 14 jours). Le cookie du navigateur n'est pas accepté.
+Envoyer ensuite `Authorization: Bearer <token>` (valable 90 jours). Le cookie du navigateur n'est pas accepté.
 Après un changement de mot de passe, il faut se reconnecter.
 
 ## Écrire
