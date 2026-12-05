@@ -20,6 +20,7 @@ export default function Join() {
           <label>Pourquoi veux-tu nous rejoindre ?<textarea name="message" required rows={6} maxLength={2000} /></label>
           <label className="hp" aria-hidden="true">Ne pas remplir<input name="site" tabIndex={-1} autoComplete="off" /></label>
           <label className="check"><input type="checkbox" name="consent" required />J'accepte que ces informations soient enregistrées et lues par les responsables du club pour étudier ma candidature. Je peux demander leur suppression.</label>
+          <p><a href="/confidentialite">En savoir plus sur tes données</a></p>
           <button className="btn" disabled={pending}>{pending ? "Envoi…" : "Envoyer ma candidature"}</button>
         </form>
       )}

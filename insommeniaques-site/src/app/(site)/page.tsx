@@ -229,7 +229,7 @@ export default async function Home() {
       <li><a href="https://www.instagram.com/les.insommeniaques/" rel="noopener">Instagram</a></li>
       <li><a href="https://www.strava.com/clubs/1923732" rel="noopener">Club Strava</a></li>
     </ul>
-    <p className="foot__legal">© {now.getFullYear()} Les Insommeniaques · Association loi 1901 · Mentions légales · Confidentialité</p>
+    <p className="foot__legal">© {now.getFullYear()} Les Insommeniaques · Association loi 1901 · <a href="/mentions-legales">Mentions légales</a> · <a href="/confidentialite">Confidentialité</a></p>
   </div>
 </footer>
 </>

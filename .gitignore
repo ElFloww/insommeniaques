@@ -36,7 +36,6 @@ Thumbs.db
 
 # Outils d'assistance
 .agents/
-.claude/
 .cursor/
 .devin/
 .impeccable/
